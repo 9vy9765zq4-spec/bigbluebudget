@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Big Blue Budget</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,sans-serif;background:#040d1a;color:#e3eeff;min-height:100vh;padding-bottom:230px}
+.app{max-width:960px;margin:0 auto;padding:16px}
+.header{text-align:center;padding:20px 0 10px}
+.header h1{font-size:24px;font-weight:700;color:#4a9eff;letter-spacing:1px}
+.header p{font-size:13px;color:#6ab0ff;margin-top:4px}
+.top-bar{background:#071428;border:1px solid #1a3a6e;border-radius:10px;padding:12px 18px;margin:12px 0;display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+.budget-pill{background:#0a1f3a;border:1px solid #1a3a6e;border-radius:8px;padding:6px 14px;font-size:20px;font-weight:700;color:#4a9eff}
+.btn-row{display:flex;gap:8px}
+.new-game-btn{background:#4a9eff;color:#fff;border:none;border-radius:8px;padding:10px 22px;font-size:14px;font-weight:600;cursor:pointer}
+.new-game-btn:hover{background:#1a7aff}
+.refresh-btn{background:#0c1f3f;color:#4a9eff;border:1px solid #1a3a6e;border-radius:8px;padding:10px 18px;font-size:13px;font-weight:600;cursor:pointer}
+.refresh-btn:hover:not(:disabled){background:#1a3a6e}
+.refresh-btn:disabled{opacity:0.35;cursor:not-allowed}
+.tiers{display:flex;flex-direction:column;gap:10px;margin:12px 0}
+.tier{background:#071428;border:1px solid #1a3a6e;border-radius:10px;overflow:visible}
+.tier-header{background:#0c1f3f;padding:8px 14px}
+.tier-price{font-size:16px;font-weight:700;color:#4a9eff}
+.players-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:10px}
+.player-card{background:#060f20;border:1.5px solid #1a3a6e;border-radius:8px;padding:8px 6px;cursor:pointer;transition:border-color .15s,opacity .15s,background .15s;text-align:center;position:relative;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.player-card:hover:not(.used):not(.invalid){border-color:#4a9eff;background:#0a1830}
+.player-card.used{opacity:0.35}
+.player-card.invalid{opacity:0.25;cursor:not-allowed}
+.player-card.selected{border-color:#ffd700;background:#1a1600;box-shadow:0 0 8px rgba(255,215,0,0.3)}
+.player-card.dragging{opacity:0.3}
+.player-name{font-size:11px;font-weight:600;color:#e3eeff;line-height:1.2;margin-bottom:3px}
+.player-pos{font-size:10px;color:#6ab0ff;margin-bottom:2px}
+.player-era{font-size:9px;color:#2a5a9e}
+.player-price{font-size:13px;font-weight:700;color:#4a9eff;margin-top:2px}
+.stats-btn{background:#0c1f3f;border:1px solid #1a3a6e;border-radius:4px;color:#6ab0ff;font-size:9px;padding:2px 5px;cursor:pointer;margin-top:3px;width:100%;touch-action:manipulation}
+.stats-btn:hover{background:#1a3a6e}
+.stats-popup{display:none;position:absolute;z-index:200;background:#071428;border:1px solid #4a9eff;border-radius:8px;padding:10px;width:175px;left:50%;transform:translateX(-50%);top:calc(100% + 4px);text-align:left;box-shadow:0 4px 20px rgba(0,0,0,0.7)}
+.stats-popup.show{display:block}
+.popup-title{font-size:10px;color:#4a9eff;font-weight:600;margin-bottom:6px;border-bottom:1px solid #1a3a6e;padding-bottom:4px}
+.stat-row{display:flex;justify-content:space-between;font-size:11px;padding:2px 0;border-bottom:1px solid #0c1f3f}
+.stat-row:last-child{border-bottom:none}
+.stat-label{color:#6ab0ff}
+.stat-val{color:#e3eeff;font-weight:600}
+.sticky-lineup{position:fixed;bottom:0;left:0;right:0;background:#071428;border-top:1px solid #1a3a6e;padding:10px 16px;z-index:100}
+.sticky-inner{max-width:960px;margin:0 auto}
+.sticky-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px}
+.sticky-title{font-size:13px;color:#6ab0ff;font-weight:600}
+.sticky-budget{font-size:13px;font-weight:700}
+.sticky-legend{font-size:10px;color:#2a5a9e;display:flex;gap:6px;flex-wrap:wrap}
+.sticky-legend span{background:#0c1f3f;padding:1px 6px;border-radius:4px}
+.tap-hint{font-size:10px;color:#2a5a9e;text-align:center;margin-bottom:4px}
+.tap-hint.active{color:#ffd700}
+.lineup-slots{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.slot{background:#060f20;border:2px dashed #1a3a6e;border-radius:8px;padding:8px 4px;text-align:center;min-height:72px;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:border-color .15s,background .15s;position:relative;cursor:pointer;touch-action:manipulation}
+.slot.drag-over{border-color:#4a9eff;background:#0a1830;border-style:solid}
+.slot.drag-invalid{border-color:#ef5350;background:#1a0606;border-style:solid}
+.slot.filled{border-style:solid;border-color:#4a9eff;background:#081830}
+.slot.tap-eligible{border-color:#ffd700;border-style:solid;background:#1a1600}
+.slot-pos{font-size:10px;font-weight:700;color:#2a5a9e;margin-bottom:3px}
+.slot-name{font-size:10px;font-weight:600;color:#e3eeff;line-height:1.2}
+.slot-sub{font-size:8px;color:#6ab0ff;margin-top:2px}
+.slot-empty{font-size:9px;color:#1a3a6e}
+.slot-eligible{font-size:8px;color:#2a5a9e;margin-top:2px}
+.remove-btn{position:absolute;top:2px;right:3px;background:none;border:none;color:#2a5a9e;font-size:11px;cursor:pointer;padding:1px;touch-action:manipulation}
+.remove-btn:hover{color:#ef5350}
+.simulate-btn{width:100%;background:#4a9eff;color:#fff;border:none;border-radius:8px;padding:10px;font-size:14px;font-weight:700;cursor:pointer;margin-top:8px;touch-action:manipulation}
+.simulate-btn:hover:not(:disabled){background:#1a7aff}
+.simulate-btn:disabled{opacity:0.35;cursor:not-allowed}
+.result-section{margin:12px 0}
+.result-card{background:#071428;border:1px solid #1a3a6e;border-radius:10px;padding:18px;text-align:center}
+.result-label{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;color:#4a9eff}
+.result-outcome{font-size:22px;font-weight:800;margin:6px 0}
+.result-grade{display:flex;align-items:center;justify-content:center;gap:10px;margin:10px 0}
+.grade-label{font-size:13px;color:#6ab0ff}
+.grade-value{font-size:38px;font-weight:800;line-height:1}
+.result-roster{font-size:11px;color:#6ab0ff;margin:8px 0;line-height:1.9}
+.result-budget{font-size:11px;color:#2a5a9e;margin-bottom:10px}
+.share-btn{background:#0c1f3f;color:#e3eeff;border:1px solid #4a9eff;border-radius:8px;padding:10px 22px;font-size:13px;font-weight:600;cursor:pointer;margin:4px;touch-action:manipulation}
+.share-btn:hover{background:#4a9eff;color:#fff}
+.modal-bg{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.88);z-index:500;align-items:center;justify-content:center;padding:16px}
+.modal-bg.show{display:flex}
+.modal-inner{background:#071428;border:1px solid #4a9eff;border-radius:14px;padding:24px;max-width:440px;width:100%;text-align:center}
+.modal-inner h2{color:#4a9eff;font-size:20px;margin-bottom:12px}
+.modal-inner p{color:#c0d4f0;font-size:13px;margin-bottom:10px;line-height:1.6;text-align:left}
+.modal-inner .cite{font-size:11px;color:#2a5a9e;margin-top:12px;text-align:center}
+.modal-inner .cite a{color:#4a9eff}
+.play-btn{background:#4a9eff;color:#fff;border:none;border-radius:8px;padding:12px 32px;font-size:15px;font-weight:700;cursor:pointer;margin-top:14px;width:100%;touch-action:manipulation}
+.play-btn:hover{background:#1a7aff}
+.result-card-preview{background:#040d1a;border:1px solid #1a3a6e;border-radius:8px;padding:14px;margin:10px 0;font-size:12px;color:#e3eeff;text-align:left;white-space:pre-wrap;font-family:monospace;line-height:1.6}
+.close-btn{background:transparent;color:#6ab0ff;border:1px solid #1a3a6e;border-radius:6px;padding:8px 18px;cursor:pointer;font-size:13px}
+.close-btn:hover{background:#0c1f3f}
+.copy-btn{background:#4a9eff;color:#fff;border:none;border-radius:6px;padding:8px 18px;cursor:pointer;font-size:13px;margin-left:8px}
+@media(max-width:600px){
+  .players-grid{grid-template-columns:repeat(3,1fr)}
+  .lineup-slots{grid-template-columns:repeat(5,1fr)}
+  .player-name{font-size:10px}
+  .sticky-legend{display:none}
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="header">
+    <h1>🏀 Big Blue Budget</h1>
+    <p>Drag Bluegrass Legends into your lineup — Build the best team for $15</p>
+  </div>
+  <div class="top-bar">
+    <div style="display:flex;align-items:center;gap:10px">
+      <span style="font-size:13px;color:#6ab0ff">Budget:</span>
+      <span class="budget-pill">$15</span>
+    </div>
+    <div class="btn-row">
+      <button class="new-game-btn" onclick="newGame()">New Game</button>
+      <button class="refresh-btn" id="refreshBtn" onclick="refreshPool()">↺ Refresh Pool</button>
+    </div>
+  </div>
+  <div id="tiersContainer" class="tiers"></div>
+  <div id="resultSection" class="result-section" style="display:none"></div>
+</div>
+
+<div class="sticky-lineup">
+  <div class="sticky-inner">
+    <div class="sticky-top">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <span class="sticky-title">Your lineup</span>
+        <div class="sticky-legend">
+          <span>BC = backcourt</span><span>FC = frontcourt</span><span>FL = flex (not PG)</span>
+        </div>
+      </div>
+      <span class="sticky-budget" id="remainingDisplay">$15 remaining</span>
+    </div>
+    <div id="tapHint" class="tap-hint">Tap a player to select, then tap a slot to place them</div>
+    <div class="lineup-slots" id="lineupSlots"></div>
+    <button class="simulate-btn" id="simBtn" onclick="simulate()" disabled>Simulate Season</button>
+  </div>
+</div>
+
+<!-- Intro modal -->
+<div class="modal-bg show" id="introModal">
+  <div class="modal-inner">
+    <h2>🏀 Big Blue Budget</h2>
+    <p><strong style="color:#4a9eff">How to play:</strong> Each round you get 5 random players at every price point ($1–$5). Build a starting lineup — PG, SG, SF, PF, C — without going over your $15 budget.</p>
+    <p><strong style="color:#4a9eff">Positions:</strong> Backcourt (BC) players fill PG or SG. Frontcourt (FC) fills PF or C. Flex (FL) wings can play any spot except PG. Any position can play SF.</p>
+    <p><strong style="color:#4a9eff">Result:</strong> Your lineup gets simulated and graded — can you build a National Championship team?</p>
+    <p><strong style="color:#4a9eff">On mobile:</strong> Tap a player to select them (turns gold), then tap an eligible slot to place them. Tap a filled slot to remove a player.</p>
+    <div class="cite">Stats sourced from <a href="https://www.sports-reference.com/cbb/" target="_blank">Sports Reference / College Basketball Reference</a></div>
+    <button class="play-btn" onclick="closeIntro()">Let's Play</button>
+  </div>
+</div>
+
+<!-- Share modal -->
+<div class="modal-bg" id="shareModal">
+  <div class="modal-inner">
+    <h2>Share your result</h2>
+    <p style="text-align:center">Copy and share your result card</p>
+    <div class="result-card-preview" id="shareText"></div>
+    <div style="margin-top:12px">
+      <button class="close-btn" onclick="closeShareModal()">Close</button>
+      <button class="copy-btn" onclick="copyResult()">Copy</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const BUDGET = 15;
+
+const PLAYERS = [
+  {name:"Anthony Davis",pos:"FC",era:"2011-12",tier:5,ppg:14.2,rpg:10.4,apg:1.3,spg:1.4,bpg:4.7,fgp:62.3,tpp:15.0,rating:98},
+  {name:"John Wall",pos:"BC",era:"2009-10",tier:5,ppg:16.6,rpg:4.3,apg:6.5,spg:1.8,bpg:0.5,fgp:46.1,tpp:32.5,rating:97},
+  {name:"DeMarcus Cousins",pos:"FC",era:"2009-10",tier:5,ppg:15.1,rpg:9.8,apg:1.0,spg:1.0,bpg:1.8,fgp:55.8,tpp:16.7,rating:96},
+  {name:"Oscar Tshiebwe",pos:"FC",era:"2021-22",tier:5,ppg:17.4,rpg:15.1,apg:1.1,spg:1.8,bpg:1.6,fgp:60.6,tpp:0.0,rating:95},
+  {name:"Karl-Anthony Towns",pos:"FC",era:"2014-15",tier:5,ppg:10.3,rpg:6.7,apg:1.1,spg:0.5,bpg:2.3,fgp:56.6,tpp:25.0,rating:94},
+  {name:"Jamal Murray",pos:"BC",era:"2015-16",tier:5,ppg:20.0,rpg:5.2,apg:2.2,spg:1.0,bpg:0.3,fgp:45.4,tpp:40.8,rating:93},
+  {name:"Tyler Ulis",pos:"BC",era:"2015-16",tier:5,ppg:17.3,rpg:3.0,apg:7.0,spg:1.5,bpg:0.1,fgp:43.4,tpp:34.4,rating:92},
+  {name:"Shai Gilgeous-Alexander",pos:"BC",era:"2017-18",tier:5,ppg:14.4,rpg:4.1,apg:5.1,spg:1.6,bpg:0.5,fgp:48.5,tpp:40.4,rating:91},
+  {name:"De'Aaron Fox",pos:"BC",era:"2016-17",tier:5,ppg:16.7,rpg:4.0,apg:4.6,spg:1.5,bpg:0.2,fgp:47.9,tpp:24.6,rating:90},
+  {name:"Malik Monk",pos:"BC",era:"2016-17",tier:5,ppg:19.8,rpg:2.5,apg:2.3,spg:0.9,bpg:0.5,fgp:45.0,tpp:39.7,rating:89},
+  {name:"Michael Kidd-Gilchrist",pos:"FL",era:"2011-12",tier:5,ppg:11.9,rpg:7.4,apg:1.9,spg:1.0,bpg:0.9,fgp:49.1,tpp:25.5,rating:88},
+  {name:"Julius Randle",pos:"FC",era:"2013-14",tier:5,ppg:15.0,rpg:10.4,apg:1.4,spg:0.5,bpg:0.8,fgp:50.1,tpp:16.7,rating:87},
+  {name:"Bam Adebayo",pos:"FC",era:"2016-17",tier:5,ppg:13.0,rpg:8.0,apg:0.8,spg:0.7,bpg:1.5,fgp:59.9,tpp:0.0,rating:86},
+  {name:"Devin Booker",pos:"BC",era:"2014-15",tier:5,ppg:10.0,rpg:2.0,apg:1.1,spg:0.4,bpg:0.1,fgp:47.0,tpp:41.1,rating:85},
+  {name:"Patrick Patterson",pos:"FC",era:"2009-10",tier:5,ppg:14.3,rpg:7.4,apg:0.9,spg:0.7,bpg:1.3,fgp:57.5,tpp:34.8,rating:84},
+  {name:"Brandon Knight",pos:"BC",era:"2010-11",tier:4,ppg:17.3,rpg:4.0,apg:4.2,spg:0.7,bpg:0.2,fgp:42.3,tpp:37.7,rating:83},
+  {name:"Willie Cauley-Stein",pos:"FC",era:"2014-15",tier:4,ppg:8.9,rpg:6.4,apg:1.0,spg:1.2,bpg:1.7,fgp:57.2,tpp:0.0,rating:82},
+  {name:"Antonio Reeves",pos:"BC",era:"2023-24",tier:4,ppg:20.2,rpg:4.2,apg:1.6,spg:0.7,bpg:0.2,fgp:51.2,tpp:44.7,rating:81},
+  {name:"Immanuel Quickley",pos:"BC",era:"2019-20",tier:4,ppg:16.1,rpg:4.2,apg:1.9,spg:0.9,bpg:0.1,fgp:41.7,tpp:42.8,rating:80},
+  {name:"Tyrese Maxey",pos:"BC",era:"2019-20",tier:4,ppg:14.0,rpg:4.3,apg:3.2,spg:0.9,bpg:0.4,fgp:42.7,tpp:29.2,rating:79},
+  {name:"Terrence Jones",pos:"FL",era:"2010-11",tier:4,ppg:15.7,rpg:8.8,apg:1.6,spg:1.1,bpg:1.9,fgp:44.2,tpp:32.9,rating:78},
+  {name:"PJ Washington",pos:"FC",era:"2018-19",tier:4,ppg:15.2,rpg:7.5,apg:1.8,spg:0.8,bpg:1.2,fgp:52.2,tpp:42.3,rating:77},
+  {name:"Tyler Herro",pos:"BC",era:"2018-19",tier:4,ppg:14.0,rpg:4.5,apg:2.5,spg:1.1,bpg:0.3,fgp:46.2,tpp:35.5,rating:76},
+  {name:"Keldon Johnson",pos:"FL",era:"2018-19",tier:4,ppg:13.5,rpg:5.9,apg:1.6,spg:0.8,bpg:0.2,fgp:46.1,tpp:38.1,rating:75},
+  {name:"Aaron Harrison",pos:"BC",era:"2013-14",tier:4,ppg:13.7,rpg:3.0,apg:1.9,spg:1.1,bpg:0.3,fgp:42.3,tpp:35.6,rating:74},
+  {name:"Doron Lamb",pos:"BC",era:"2011-12",tier:4,ppg:13.7,rpg:2.7,apg:1.5,spg:0.5,bpg:0.1,fgp:47.4,tpp:46.6,rating:73},
+  {name:"Eric Bledsoe",pos:"BC",era:"2009-10",tier:4,ppg:11.3,rpg:3.1,apg:2.9,spg:1.4,bpg:0.3,fgp:46.2,tpp:38.3,rating:72},
+  {name:"Nerlens Noel",pos:"FC",era:"2012-13",tier:4,ppg:10.5,rpg:9.5,apg:1.6,spg:2.1,bpg:4.4,fgp:59.0,tpp:0.0,rating:71},
+  {name:"TyTy Washington Jr.",pos:"BC",era:"2021-22",tier:4,ppg:12.5,rpg:3.5,apg:3.9,spg:1.3,bpg:0.2,fgp:45.1,tpp:35.0,rating:70},
+  {name:"Isaiah Jackson",pos:"FC",era:"2020-21",tier:4,ppg:8.4,rpg:6.6,apg:0.7,spg:0.8,bpg:2.6,fgp:54.0,tpp:0.0,rating:69},
+  {name:"Rob Dillingham",pos:"BC",era:"2023-24",tier:3,ppg:15.2,rpg:2.9,apg:3.9,spg:1.0,bpg:0.1,fgp:47.5,tpp:44.4,rating:68},
+  {name:"Reed Sheppard",pos:"BC",era:"2023-24",tier:3,ppg:12.5,rpg:4.1,apg:4.5,spg:2.5,bpg:0.7,fgp:53.6,tpp:52.1,rating:67},
+  {name:"Cason Wallace",pos:"BC",era:"2022-23",tier:3,ppg:11.7,rpg:3.7,apg:4.3,spg:2.0,bpg:0.5,fgp:44.6,tpp:34.6,rating:66},
+  {name:"Nick Richards",pos:"FC",era:"2019-20",tier:3,ppg:14.0,rpg:7.8,apg:0.2,spg:0.1,bpg:2.1,fgp:64.2,tpp:0.0,rating:65},
+  {name:"Andrew Harrison",pos:"BC",era:"2013-14",tier:3,ppg:10.9,rpg:3.2,apg:4.0,spg:0.5,bpg:0.2,fgp:36.7,tpp:35.1,rating:64},
+  {name:"Keion Brooks Jr.",pos:"FL",era:"2021-22",tier:3,ppg:10.8,rpg:4.4,apg:1.0,spg:0.7,bpg:0.6,fgp:49.1,tpp:23.3,rating:63},
+  {name:"Otega Oweh",pos:"BC",era:"2025-26",tier:3,ppg:18.6,rpg:4.8,apg:2.7,spg:1.8,bpg:0.3,fgp:46.5,tpp:33.3,rating:62},
+  {name:"Darius Miller",pos:"FL",era:"2011-12",tier:3,ppg:10.9,rpg:4.6,apg:1.7,spg:0.8,bpg:1.1,fgp:47.8,tpp:44.3,rating:61},
+  {name:"James Young",pos:"FL",era:"2013-14",tier:3,ppg:14.3,rpg:4.3,apg:1.7,spg:0.8,bpg:0.2,fgp:40.7,tpp:34.9,rating:60},
+  {name:"Brandon Boston Jr.",pos:"FL",era:"2020-21",tier:3,ppg:11.5,rpg:4.5,apg:1.6,spg:1.3,bpg:0.2,fgp:35.5,tpp:30.0,rating:59},
+  {name:"Trey Lyles",pos:"FC",era:"2014-15",tier:3,ppg:8.7,rpg:5.2,apg:1.1,spg:0.5,bpg:0.4,fgp:48.8,tpp:13.8,rating:58},
+  {name:"Ashton Hagans",pos:"BC",era:"2019-20",tier:3,ppg:11.5,rpg:3.9,apg:6.4,spg:1.9,bpg:0.2,fgp:40.4,tpp:25.8,rating:57},
+  {name:"Kellan Grady",pos:"BC",era:"2021-22",tier:3,ppg:11.4,rpg:2.1,apg:1.3,spg:0.8,bpg:0.1,fgp:44.6,tpp:41.5,rating:56},
+  {name:"Kevin Knox",pos:"FL",era:"2017-18",tier:3,ppg:15.6,rpg:5.4,apg:1.4,spg:0.8,bpg:0.3,fgp:44.5,tpp:34.1,rating:55},
+  {name:"DJ Wagner",pos:"BC",era:"2023-24",tier:3,ppg:9.9,rpg:1.9,apg:3.3,spg:0.8,bpg:0.2,fgp:40.5,tpp:29.2,rating:54},
+  {name:"Dakari Johnson",pos:"FC",era:"2014-15",tier:2,ppg:6.4,rpg:4.6,apg:0.7,spg:0.4,bpg:0.9,fgp:50.6,tpp:0.0,rating:53},
+  {name:"Jacob Toppin",pos:"FL",era:"2022-23",tier:2,ppg:12.4,rpg:6.8,apg:2.2,spg:0.5,bpg:0.5,fgp:46.3,tpp:30.5,rating:52},
+  {name:"Hamidou Diallo",pos:"BC",era:"2017-18",tier:2,ppg:10.0,rpg:3.6,apg:1.2,spg:0.8,bpg:0.4,fgp:42.8,tpp:33.8,rating:51},
+  {name:"Sahvir Wheeler",pos:"BC",era:"2021-22",tier:2,ppg:10.1,rpg:2.6,apg:6.9,spg:1.1,bpg:0.1,fgp:44.1,tpp:30.8,rating:50},
+  {name:"Isaiah Briscoe",pos:"BC",era:"2016-17",tier:2,ppg:12.1,rpg:5.4,apg:4.2,spg:0.8,bpg:0.2,fgp:47.0,tpp:28.8,rating:49},
+  {name:"Reid Travis",pos:"FC",era:"2018-19",tier:2,ppg:11.2,rpg:7.2,apg:0.9,spg:0.4,bpg:0.7,fgp:53.7,tpp:26.9,rating:48},
+  {name:"Skal Labissiere",pos:"FC",era:"2015-16",tier:2,ppg:6.6,rpg:3.1,apg:0.3,spg:0.3,bpg:1.6,fgp:51.6,tpp:0.0,rating:47},
+  {name:"Alex Poythress",pos:"FL",era:"2013-14",tier:2,ppg:11.2,rpg:6.0,apg:0.7,spg:0.3,bpg:0.4,fgp:49.7,tpp:24.2,rating:46},
+  {name:"Archie Goodwin",pos:"BC",era:"2012-13",tier:2,ppg:14.1,rpg:4.6,apg:2.7,spg:1.1,bpg:0.5,fgp:44.0,tpp:26.6,rating:45},
+  {name:"Amari Williams",pos:"FC",era:"2024-25",tier:2,ppg:10.9,rpg:8.5,apg:3.2,spg:0.6,bpg:1.2,fgp:56.1,tpp:25.0,rating:44},
+  {name:"Justin Edwards",pos:"FL",era:"2023-24",tier:2,ppg:8.8,rpg:3.4,apg:0.9,spg:0.9,bpg:0.2,fgp:48.6,tpp:36.5,rating:43},
+  {name:"Andrew Carr",pos:"FL",era:"2024-25",tier:2,ppg:10.3,rpg:4.7,apg:1.7,spg:0.7,bpg:0.7,fgp:54.4,tpp:32.4,rating:42},
+  {name:"Lamont Butler",pos:"BC",era:"2024-25",tier:2,ppg:11.4,rpg:2.9,apg:4.3,spg:1.6,bpg:0.2,fgp:49.8,tpp:39.1,rating:41},
+  {name:"Jaxson Robinson",pos:"BC",era:"2024-25",tier:2,ppg:13.0,rpg:3.5,apg:1.7,spg:0.6,bpg:0.5,fgp:43.2,tpp:37.6,rating:40},
+  {name:"Josh Harrellson",pos:"FC",era:"2010-11",tier:2,ppg:7.6,rpg:8.7,apg:0.8,spg:0.9,bpg:1.5,fgp:61.1,tpp:20.0,rating:39},
+  {name:"Adou Thiero",pos:"FL",era:"2023-24",tier:1,ppg:7.2,rpg:5.0,apg:1.1,spg:0.7,bpg:1.1,fgp:49.2,tpp:31.8,rating:38},
+  {name:"Koby Brea",pos:"BC",era:"2024-25",tier:1,ppg:11.6,rpg:3.2,apg:1.3,spg:0.5,bpg:0.3,fgp:47.0,tpp:43.5,rating:37},
+  {name:"Chris Livingston",pos:"FL",era:"2022-23",tier:1,ppg:6.3,rpg:4.2,apg:0.7,spg:0.4,bpg:0.4,fgp:42.9,tpp:30.5,rating:36},
+  {name:"Tre Mitchell",pos:"FC",era:"2023-24",tier:1,ppg:10.7,rpg:7.2,apg:2.6,spg:0.7,bpg:1.0,fgp:48.4,tpp:30.5,rating:35},
+  {name:"Davion Mintz",pos:"BC",era:"2021-22",tier:1,ppg:8.5,rpg:2.2,apg:1.8,spg:0.6,bpg:0.1,fgp:38.2,tpp:34.4,rating:34},
+  {name:"Kyle Wiltjer",pos:"FL",era:"2012-13",tier:1,ppg:10.2,rpg:4.2,apg:1.5,spg:0.4,bpg:0.4,fgp:42.1,tpp:36.7,rating:33},
+  {name:"Derek Willis",pos:"FL",era:"2017-18",tier:1,ppg:7.7,rpg:4.0,apg:0.4,spg:0.7,bpg:0.8,fgp:47.8,tpp:44.2,rating:32},
+  {name:"Wenyen Gabriel",pos:"FL",era:"2017-18",tier:1,ppg:6.8,rpg:5.4,apg:0.6,spg:0.8,bpg:1.1,fgp:44.2,tpp:39.6,rating:31},
+  {name:"Denzel Aberdeen",pos:"BC",era:"2025-26",tier:1,ppg:13.5,rpg:2.5,apg:3.4,spg:0.7,bpg:0.1,fgp:43.3,tpp:36.3,rating:30},
+  {name:"Darnell Dodson",pos:"BC",era:"2009-10",tier:1,ppg:6.0,rpg:2.5,apg:0.5,spg:0.4,bpg:0.2,fgp:36.5,tpp:34.7,rating:29},
+  {name:"DeAndre Liggins",pos:"BC",era:"2010-11",tier:1,ppg:8.6,rpg:4.0,apg:2.5,spg:1.2,bpg:0.7,fgp:42.4,tpp:39.1,rating:28},
+  {name:"EJ Montgomery",pos:"FC",era:"2019-20",tier:1,ppg:6.1,rpg:5.4,apg:0.6,spg:0.4,bpg:1.1,fgp:51.8,tpp:16.7,rating:27},
+  {name:"Nate Sestina",pos:"FC",era:"2019-20",tier:1,ppg:5.8,rpg:3.8,apg:0.8,spg:0.4,bpg:0.6,fgp:46.3,tpp:40.7,rating:26},
+  {name:"Kahlil Whitney",pos:"FL",era:"2020-21",tier:1,ppg:3.3,rpg:1.7,apg:0.4,spg:0.3,bpg:0.2,fgp:37.1,tpp:25.0,rating:25},
+  {name:"Daniel Orton",pos:"FC",era:"2009-10",tier:1,ppg:3.4,rpg:3.3,apg:0.4,spg:0.6,bpg:1.4,fgp:52.7,tpp:0.0,rating:24},
+  {name:"Johnny Juzang",pos:"BC",era:"2019-20",tier:1,ppg:2.9,rpg:1.9,apg:0.3,spg:0.2,bpg:0.1,fgp:37.7,tpp:32.6,rating:23},
+  {name:"Devin Askew",pos:"BC",era:"2020-21",tier:1,ppg:6.5,rpg:2.6,apg:2.9,spg:0.9,bpg:0.3,fgp:34.5,tpp:27.8,rating:22},
+  {name:"CJ Fredrick",pos:"BC",era:"2022-23",tier:1,ppg:6.1,rpg:0.8,apg:1.5,spg:0.5,bpg:0.0,fgp:35.1,tpp:31.8,rating:21},
+  {name:"Olivier Sarr",pos:"FC",era:"2020-21",tier:1,ppg:10.8,rpg:5.2,apg:1.3,spg:0.4,bpg:1.2,fgp:47.0,tpp:44.4,rating:20},
+];
+
+const SLOTS = [
+  {pos:"PG",eligible:["BC"]},
+  {pos:"SG",eligible:["BC","FL"]},
+  {pos:"SF",eligible:["BC","FC","FL"]},
+  {pos:"PF",eligible:["FC","FL"]},
+  {pos:"C", eligible:["FC","FL"]},
+];
+
+const BANDS = [
+  {min:0,  max:24, outcomes:["Missed Tournament"],                   emoji:"💔"},
+  {min:25, max:29, outcomes:["First Round Exit","Second Round Exit"], emoji:"😞"},
+  {min:30, max:34, outcomes:["Sweet 16","Elite Eight"],               emoji:"😊"},
+  {min:35, max:37, outcomes:["Final Four","National Champions"],      emoji:"🔥"},
+  {min:38, max:40, outcomes:["National Champions"],                   emoji:"🏆"},
+];
+
+let gamePool=[], lineup=[null,null,null,null,null], lastResult=null;
+let poolRefreshed=false, dragPlayer=null, dragFromSlot=-1, openPopup=null;
+let selectedPlayer=null; // for tap-to-place
+let globalCeiling=350, globalFloor=100;
+
+// ── utils ──────────────────────────────────────────────────────────────
+function shuffle(a){let b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];}return b;}
+function posLabel(p){return{BC:"Backcourt",FC:"Frontcourt",FL:"Flex"}[p];}
+function getSpent(){return lineup.reduce((s,p)=>s+(p?p.tier:0),0);}
+function isInLineup(name){return lineup.some(p=>p&&p.name===name);}
+function lineupSlotOf(name){return lineup.findIndex(p=>p&&p.name===name);}
+
+// ── solver ─────────────────────────────────────────────────────────────
+function solveLineup(findBest,pool){
+  let best=null, bestScore=findBest?-1:Infinity;
+  const sorted=[...pool].sort((a,b)=>findBest?b.rating-a.rating:a.rating-b.rating);
+  function go(si,cur,spent){
+    if(si===5){
+      if(!cur.every(Boolean))return;
+      const s=cur.reduce((t,p)=>t+p.rating,0);
+      if(findBest?s>bestScore:s<bestScore){bestScore=s;best=[...cur];}
+      return;
+    }
+    const slot=SLOTS[si];
+    const used=new Set(cur.filter(Boolean).map(p=>p.name));
+    const elig=sorted.filter(p=>slot.eligible.includes(p.pos)&&!used.has(p.name)&&spent+p.tier<=BUDGET);
+    for(const p of elig){cur[si]=p;go(si+1,cur,spent+p.tier);cur[si]=null;}
+  }
+  go(0,[null,null,null,null,null],0);
+  return best;
+}
+
+function computeGlobalCalibration(){
+  const best=solveLineup(true,PLAYERS), worst=solveLineup(false,PLAYERS);
+  globalCeiling=best?best.reduce((s,p)=>s+p.rating,0):350;
+  globalFloor=worst?worst.reduce((s,p)=>s+p.rating,0):100;
+}
+
+// ── pool builder ───────────────────────────────────────────────────────
+function buildTierSlot(tier){
+  const all=PLAYERS.filter(p=>p.tier===tier);
+  for(let a=0;a<500;a++){
+    const ch=shuffle(all).slice(0,5);
+    if(ch.length<5)return ch;
+    const bc=ch.filter(p=>p.pos==='BC'||p.pos==='FL').length;
+    const fc=ch.filter(p=>p.pos==='FC'||p.pos==='FL').length;
+    const pbc=ch.filter(p=>p.pos==='BC').length;
+    if(bc>=3&&fc>=3&&pbc>=1)return ch;
+  }
+  const bc=shuffle(all.filter(p=>p.pos==='BC')),fc=shuffle(all.filter(p=>p.pos==='FC'||p.pos==='FL'));
+  const ch=[],used=new Set();
+  if(bc[0]){ch.push(bc[0]);used.add(bc[0].name);}
+  if(bc[1]){ch.push(bc[1]);used.add(bc[1].name);}
+  for(const p of fc){if(!used.has(p.name)&&ch.length<4){ch.push(p);used.add(p.name);}}
+  for(const p of shuffle(all.filter(p=>!used.has(p.name)))){if(ch.length<5)ch.push(p);}
+  return ch;
+}
+function buildPool(){const p=[];[1,2,3,4,5].forEach(t=>p.push(...buildTierSlot(t)));return p;}
+
+// ── scoring ────────────────────────────────────────────────────────────
+function projectScore(roster){
+  const ratings=roster.map(p=>p?p.rating:0);
+  const total=ratings.reduce((s,r)=>s+r,0);
+  const range=globalCeiling-globalFloor;
+  if(range<=0)return 20;
+  const norm=Math.max(0,Math.min(1,(total-globalFloor)/range));
+  const mean=total/5;
+  const sd=Math.sqrt(ratings.reduce((s,r)=>s+Math.pow(r-mean,2),0)/5);
+  const coh=sd<10?1:sd<18?0:sd<24?-1:sd<30?-2:-3;
+  return Math.round(Math.max(0,Math.min(40,norm*40+coh)));
+}
+function getBandResult(score){
+  const b=BANDS.find(b=>score>=b.min&&score<=b.max)||BANDS[0];
+  return{label:b.outcomes[Math.floor(Math.random()*b.outcomes.length)],emoji:b.emoji};
+}
+function calcGrade(score,spent,roster){
+  const ep=spent/BUDGET,sp=score/40;
+  const ratings=roster.map(p=>p.rating),mean=ratings.reduce((s,r)=>s+r,0)/5;
+  const sd=Math.sqrt(ratings.reduce((s,r)=>s+Math.pow(r-mean,2),0)/5);
+  const cp=Math.max(0,Math.min(1,1-(sd/35)));
+  const c=sp*0.60+ep*0.25+cp*0.15;
+  if(c>=0.90)return'A+';if(c>=0.83)return'A';if(c>=0.77)return'A-';
+  if(c>=0.70)return'B+';if(c>=0.63)return'B';if(c>=0.57)return'B-';
+  if(c>=0.50)return'C+';if(c>=0.43)return'C';if(c>=0.37)return'C-';
+  if(c>=0.30)return'D';return'F';
+}
+function gradeColor(g){
+  if(g.startsWith('A'))return'#4caf50';if(g.startsWith('B'))return'#4a9eff';
+  if(g.startsWith('C'))return'#ffa726';if(g.startsWith('D'))return'#ef5350';
+  return'#b71c1c';
+}
+function rColor(l){
+  if(l.includes('National Champions'))return'#ffd700';
+  if(l.includes('Final Four'))return'#ff9800';
+  if(l.includes('Elite'))return'#4a9eff';
+  if(l.includes('Sweet'))return'#66bb6a';
+  return'#ef5350';
+}
+
+// ── tap-to-place ───────────────────────────────────────────────────────
+function selectPlayer(p){
+  if(selectedPlayer&&selectedPlayer.name===p.name){selectedPlayer=null;render();updateTapHint();return;}
+  selectedPlayer=p;render();
+  updateTapHint();
+}
+function updateTapHint(){
+  const hint=document.getElementById('tapHint');
+  if(selectedPlayer){
+    hint.textContent=`${selectedPlayer.name} selected — tap an eligible slot`;
+    hint.className='tap-hint active';
+  } else {
+    hint.textContent='Tap a player to select, then tap a slot to place them';
+    hint.className='tap-hint';
+  }
+}
+function placeInSlot(i){
+  if(!selectedPlayer)return;
+  const slot=SLOTS[i];
+  if(!slot.eligible.includes(selectedPlayer.pos))return;
+  if(lineup[i]&&lineupSlotOf(selectedPlayer.name)!==i)return;
+  if(isInLineup(selectedPlayer.name)&&lineupSlotOf(selectedPlayer.name)!==i){
+    const old=lineupSlotOf(selectedPlayer.name);
+    lineup[old]=null;
+  }
+  if(!isInLineup(selectedPlayer.name)&&getSpent()+selectedPlayer.tier>BUDGET)return;
+  lineup[i]=selectedPlayer;
+  selectedPlayer=null;
+  render();
+  updateTapHint();
+}
+
+// ── game control ───────────────────────────────────────────────────────
+function newGame(){
+  lineup=[null,null,null,null,null];lastResult=null;poolRefreshed=false;selectedPlayer=null;
+  gamePool=buildPool();
+  document.getElementById('resultSection').style.display='none';
+  document.getElementById('refreshBtn').disabled=false;
+  document.getElementById('refreshBtn').textContent='↺ Refresh Pool';
+  render();updateTapHint();
+}
+function refreshPool(){
+  lineup=[null,null,null,null,null];poolRefreshed=true;selectedPlayer=null;
+  gamePool=buildPool();
+  document.getElementById('refreshBtn').disabled=true;
+  document.getElementById('refreshBtn').textContent='Pool refreshed';
+  document.getElementById('resultSection').style.display='none';
+  render();updateTapHint();
+}
+
+// ── render ─────────────────────────────────────────────────────────────
+function render(){
+  const spent=getSpent(),rem=BUDGET-spent;
+  const rd=document.getElementById('remainingDisplay');
+  rd.textContent='$'+rem+' remaining';
+  rd.style.color=rem<=0?'#ef5350':rem<=2?'#ffa726':'#4a9eff';
+
+  const tc=document.getElementById('tiersContainer');tc.innerHTML='';
+  [5,4,3,2,1].forEach(tier=>{
+    const tp=gamePool.filter(p=>p.tier===tier);
+    const wrap=document.createElement('div');wrap.className='tier';
+    wrap.innerHTML=`<div class="tier-header"><span class="tier-price">$${tier}</span></div><div class="players-grid"></div>`;
+    tc.appendChild(wrap);
+    const grid=wrap.querySelector('.players-grid');
+    tp.forEach(p=>{
+      const inL=isInLineup(p.name);
+      const canAfford=inL||(spent+p.tier<=BUDGET);
+      const hasSlot=inL||SLOTS.some((s,i)=>!lineup[i]&&s.eligible.includes(p.pos));
+      const invalid=!canAfford||!hasSlot;
+      const isSelected=selectedPlayer&&selectedPlayer.name===p.name;
+      const card=document.createElement('div');
+      card.className='player-card'+(inL?' used':invalid?' invalid':'')+(isSelected?' selected':'');
+      card.draggable=!invalid||inL;
+      const pid='pp_'+p.name.replace(/[^a-zA-Z0-9]/g,'_');
+      card.innerHTML=`<div class="player-name">${p.name}</div><div class="player-pos">${posLabel(p.pos)}</div><div class="player-era">${p.era}</div><div class="player-price">$${p.tier}</div><button class="stats-btn">stats</button><div class="stats-popup" id="${pid}"></div>`;
+
+      // drag (desktop)
+      card.addEventListener('dragstart',e=>{
+        if(invalid&&!inL){e.preventDefault();return;}
+        dragPlayer=p;dragFromSlot=inL?lineupSlotOf(p.name):-1;
+        card.classList.add('dragging');e.dataTransfer.effectAllowed='move';
+      });
+      card.addEventListener('dragend',()=>{card.classList.remove('dragging');dragPlayer=null;dragFromSlot=-1;});
+
+      // tap (mobile + desktop fallback)
+      card.addEventListener('click',e=>{
+        if(e.target.classList.contains('stats-btn'))return;
+        if(invalid&&!inL)return;
+        if(inL){lineup[lineupSlotOf(p.name)]=null;selectedPlayer=null;render();updateTapHint();return;}
+        selectPlayer(p);
+      });
+
+      card.querySelector('.stats-btn').addEventListener('click',e=>{e.stopPropagation();togglePopup(p,pid);});
+      grid.appendChild(card);
+    });
+  });
+  renderSlots();
+  document.getElementById('simBtn').disabled=!lineup.every(Boolean);
+}
+
+function renderSlots(){
+  const ls=document.getElementById('lineupSlots');ls.innerHTML='';
+  SLOTS.forEach((slot,i)=>{
+    const p=lineup[i];
+    const isEligibleForSelected=selectedPlayer&&slot.eligible.includes(selectedPlayer.pos)&&!lineup[i];
+    const div=document.createElement('div');
+    div.className='slot'+(p?' filled':'')+(isEligibleForSelected?' tap-eligible':'');
+    if(p){
+      div.innerHTML=`<button class="remove-btn">✕</button><div class="slot-pos">${slot.pos}</div><div class="slot-name">${p.name}</div><div class="slot-sub">${posLabel(p.pos)} · $${p.tier}</div>`;
+      div.querySelector('.remove-btn').onclick=e=>{e.stopPropagation();lineup[i]=null;render();};
+      div.draggable=true;
+      div.addEventListener('dragstart',e=>{dragPlayer=p;dragFromSlot=i;div.classList.add('dragging');e.dataTransfer.effectAllowed='move';});
+      div.addEventListener('dragend',()=>{div.classList.remove('dragging');dragPlayer=null;dragFromSlot=-1;});
+    } else {
+      div.innerHTML=`<div class="slot-pos">${slot.pos}</div><div class="slot-empty">${isEligibleForSelected?'tap to place':'drag here'}</div><div class="slot-eligible">${slot.eligible.map(e=>posLabel(e)).join(' / ')}</div>`;
+    }
+    // tap to place
+    div.addEventListener('click',()=>{
+      if(selectedPlayer) placeInSlot(i);
+    });
+    // drag events
+    div.addEventListener('dragover',e=>{
+      e.preventDefault();if(!dragPlayer)return;
+      const same=dragFromSlot===i;
+      const elsewhere=lineup.some((x,xi)=>xi!==i&&xi!==dragFromSlot&&x&&x.name===dragPlayer.name);
+      const ok=slot.eligible.includes(dragPlayer.pos)&&(!lineup[i]||dragFromSlot===i)&&!elsewhere&&!same;
+      div.classList.toggle('drag-over',ok);div.classList.toggle('drag-invalid',!ok);
+    });
+    div.addEventListener('dragleave',()=>div.classList.remove('drag-over','drag-invalid'));
+    div.addEventListener('drop',e=>{
+      e.preventDefault();div.classList.remove('drag-over','drag-invalid');
+      if(!dragPlayer||!slot.eligible.includes(dragPlayer.pos)||dragFromSlot===i)return;
+      const elsewhere=lineup.some((x,xi)=>xi!==i&&xi!==dragFromSlot&&x&&x.name===dragPlayer.name);
+      if(elsewhere)return;
+      if(lineup[i]&&dragFromSlot===-1)return;
+      if(dragFromSlot===-1&&getSpent()+dragPlayer.tier>BUDGET)return;
+      if(dragFromSlot!==-1)lineup[dragFromSlot]=null;
+      lineup[i]=dragPlayer;dragPlayer=null;dragFromSlot=-1;
+      render();
+    });
+    ls.appendChild(div);
+  });
+}
+
+function togglePopup(p,pid){
+  const popup=document.getElementById(pid);if(!popup)return;
+  if(openPopup&&openPopup!==popup)openPopup.classList.remove('show');
+  if(popup.classList.contains('show')){popup.classList.remove('show');openPopup=null;return;}
+  popup.innerHTML=`<div class="popup-title">Peak Season — ${p.era}</div>
+    <div class="stat-row"><span class="stat-label">PPG</span><span class="stat-val">${p.ppg.toFixed(1)}</span></div>
+    <div class="stat-row"><span class="stat-label">RPG</span><span class="stat-val">${p.rpg.toFixed(1)}</span></div>
+    <div class="stat-row"><span class="stat-label">APG</span><span class="stat-val">${p.apg.toFixed(1)}</span></div>
+    <div class="stat-row"><span class="stat-label">SPG</span><span class="stat-val">${p.spg.toFixed(1)}</span></div>
+    <div class="stat-row"><span class="stat-label">BPG</span><span class="stat-val">${p.bpg.toFixed(1)}</span></div>
+    <div class="stat-row"><span class="stat-label">FG%</span><span class="stat-val">${p.fgp.toFixed(1)}%</span></div>
+    <div class="stat-row"><span class="stat-label">3P%</span><span class="stat-val">${p.tpp.toFixed(1)}%</span></div>`;
+  popup.classList.add('show');openPopup=popup;
+}
+document.addEventListener('click',e=>{
+  if(openPopup&&!e.target.classList.contains('stats-btn')){openPopup.classList.remove('show');openPopup=null;}
+});
+
+// ── simulate ───────────────────────────────────────────────────────────
+function simulate(){
+  if(!lineup.every(Boolean))return;
+  const score=projectScore(lineup),result=getBandResult(score),spent=getSpent(),grade=calcGrade(score,spent,lineup);
+  lastResult={score,result,lineup:[...lineup],spent,grade};
+  const sec=document.getElementById('resultSection');
+  sec.style.display='block';
+  sec.innerHTML=`<div class="result-card">
+    <div class="result-label">Your Season</div>
+    <div class="result-outcome" style="color:${rColor(result.label)}">${result.emoji} ${result.label}</div>
+    <div class="result-grade"><span class="grade-label">Lineup Grade</span><span class="grade-value" style="color:${gradeColor(grade)}">${grade}</span></div>
+    <div class="result-roster">${lineup.map((p,i)=>`<strong>${SLOTS[i].pos}:</strong> ${p.name} ($${p.tier})`).join(' &nbsp;·&nbsp; ')}</div>
+    <div class="result-budget">Budget used: $${spent} of $${BUDGET}</div>
+    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px">
+      <button class="share-btn" onclick="openShare()">Share</button>
+      <button class="share-btn" onclick="newGame()">Play Again</button>
+    </div>
+  </div>`;
+  sec.scrollIntoView({behavior:'smooth'});
+}
+
+function openShare(){
+  if(!lastResult)return;
+  const r=lastResult;
+  const lines=['🏀 Big Blue Budget','Result: '+r.result.emoji+' '+r.result.label,'Lineup Grade: '+r.grade+' | Budget: $'+r.spent+'/$'+BUDGET,'---',...r.lineup.map((p,i)=>SLOTS[i].pos+': '+p.name+' ('+p.era+') $'+p.tier),'---','#BigBlueBudget #BBN'];
+  document.getElementById('shareText').textContent=lines.join('\n');
+  document.getElementById('shareModal').classList.add('show');
+}
+function closeShareModal(){document.getElementById('shareModal').classList.remove('show');}
+function copyResult(){
+  navigator.clipboard.writeText(document.getElementById('shareText').textContent).then(()=>{
+    const btn=document.querySelector('.copy-btn');btn.textContent='Copied!';setTimeout(()=>btn.textContent='Copy',2000);
+  });
+}
+function closeIntro(){document.getElementById('introModal').classList.remove('show');}
+
+// ── init ───────────────────────────────────────────────────────────────
+computeGlobalCalibration();
+newGame();
+</script>
+</body>
+</html>
